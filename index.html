@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>曲専用メトロノーム</title>
+</head>
+<body style="font-family:sans-serif; text-align:center;">
+
+<h1>曲専用メトロノーム</h1>
+
+<p>BPM（4分基準）: <span id="bpmVal">120</span></p>
+<input type="range" id="bpm" min="40" max="240" value="120">
+
+<br><br>
+
+<p>開始小節:</p>
+<input type="number" id="startMeasure" value="1" min="1">
+
+<br><br>
+
+<button onclick="start()">スタート</button>
+<button onclick="stop()">ストップ</button>
+
+<p>小節: <span id="measure">1</span></p>
+<p>拍: <span id="beat">1</span></p>
+
+<script>
+let context;
+let running = false;
+
+const measures = [
+[5,4],[4,4],[2,4],[4,4],[3,4],[3,8],[5,4],[4,4],[2,4],[4,4],[3,4],[3,8],
+[5,4],[4,4],[2,4],[4,4],[4,4],[6,8],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],
+[7,8],[5,4],[4,4],[2,4],[4,4],[3,4],[4,4],[4,4],[4,4],[4,4],
+
+// 3/4 ↔ 3/8 完全一致
+[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],
+[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],
+[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],
+[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],[3,4],[3,8],
+
+[4,4],[3,4],[3,8],[5,4],[4,4],[2,4],[4,4],[3,4],[3,8],
+[5,4],[4,4],[2,4],[4,4],[4,4],[6,8],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],[4,4],
+[7,8],[4,4],[7,8],[5,4],[4,4],[2,4],[4,4],[4,4],[3,8],[4,4],[3,4],[4,4],[3,4],[3,4],[3,4],[3,4],[4,4],[4,4]
+];
+
+let measureIndex = 0;
+let beat = 0;
+
+function playClick(type="weak"){
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+
+    osc.connect(gain);
+    gain.connect(context.destination);
+
+    if(type === "strong") osc.frequency.value = 1000;
+    else if(type === "medium") osc.frequency.value = 800;
+    else osc.frequency.value = 600;
+
+    gain.gain.value = 1;
+
+    osc.start();
+    osc.stop(context.currentTime + 0.05);
+}
+
+function getInterval(bpm, denom){
+    if(denom === 4) return (60 / bpm);
+    if(denom === 8) return (60 / bpm) / 2;
+}
+
+function nextTick(){
+    if(!running) return;
+
+    const bpm = document.getElementById("bpm").value;
+    const [num, denom] = measures[measureIndex];
+
+    const interval = getInterval(bpm, denom);
+
+    if(num === 7 && denom === 8){
+        if(beat === 0) playClick("strong");
+        else if(beat === 2 || beat === 4) playClick("medium");
+        else playClick("weak");
+    } else if(num === 6 && denom === 8){
+        if(beat === 0) playClick("strong");
+        else if(beat === 3) playClick("medium");
+        else playClick("weak");
+    } else {
+        if(beat === 0) playClick("strong");
+        else playClick("weak");
+    }
+
+    beat++;
+    document.getElementById("beat").textContent = beat;
+
+    if(beat >= num){
+        beat = 0;
+        measureIndex++;
+        document.getElementById("measure").textContent = measureIndex + 1;
+
+        if(measureIndex >= measures.length){
+            measureIndex = 0;
+        }
+    }
+
+    setTimeout(nextTick, interval * 1000);
+}
+
+function start(){
+    if(running) return;
+
+    const startVal = parseInt(document.getElementById("startMeasure").value);
+    if(startVal >= 1 && startVal <= measures.length){
+        measureIndex = startVal - 1;
+    }
+
+    beat = 0;
+
+    if(!context){
+        context = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    running = true;
+    nextTick();
+}
+
+function stop(){
+    running = false;
+    measureIndex = 0;
+    beat = 0;
+    document.getElementById("measure").textContent = 1;
+    document.getElementById("beat").textContent = 1;
+}
+
+document.getElementById("bpm").oninput = function(){
+    document.getElementById("bpmVal").textContent = this.value;
+}
+</script>
+
+</body>
+</html>
